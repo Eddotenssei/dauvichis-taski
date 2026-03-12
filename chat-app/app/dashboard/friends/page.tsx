@@ -1,5 +1,5 @@
 "use client"
-
+import Link from "next/link"
 import { useEffect, useState } from "react"
 import { supabase } from "@/lib/supabaseClient"
 import { useAuth } from "@/lib/AuthContext"
@@ -58,6 +58,11 @@ const { data, error } = await supabase
           </li>
         ))}
       </ul>
+      <Link href="/dashboard/my-friends">
+        <button className="px-4 py-2 bg-black text-white rounded">
+          Go to my friends
+        </button>
+      </Link>
     </div>
   )
 }

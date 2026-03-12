@@ -4,10 +4,12 @@ import { useEffect, useState } from "react"
 import { supabase } from "@/lib/supabaseClient"
 import { useAuth } from "@/lib/AuthContext"
 import { Button } from "@/components/ui/button"
+import { RealtimePostgresChangesPayload } from "@supabase/supabase-js"
 
 interface Friend {
   id: string
   email: string
+  is_online: boolean
 }
 
 export default function MyFriendsPage() {
@@ -21,7 +23,7 @@ export default function MyFriendsPage() {
     const fetchFriends = async () => {
       const { data, error } = await supabase
         .from("friends")
-        .select("friend_id")
+        .select("friends_id")
         .eq("user_id", user.id)
 
       if (error) {
@@ -30,9 +32,7 @@ export default function MyFriendsPage() {
         return
       }
 
-      // Now get emails from public.users view
-      const friendIds = data.map((f: any) => f.friend_id)
-
+      const friendIds = data.map((f: any) => f.friends_id)
       if (friendIds.length === 0) {
         setFriends([])
         setLoading(false)
@@ -40,8 +40,8 @@ export default function MyFriendsPage() {
       }
 
       const { data: usersData, error: usersError } = await supabase
-        .from("users")
-        .select("id, email")
+        .from("profiles")
+        .select("id, email, is_online")
         .in("id", friendIds)
 
       if (usersError) console.log(usersError)
@@ -51,6 +51,27 @@ export default function MyFriendsPage() {
     }
 
     fetchFriends()
+
+    // Realtime subscription
+    const subscription = supabase
+      .channel("online-status")
+      .on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "profiles" },
+        (payload: RealtimePostgresChangesPayload<Friend>) => {
+          const updated = payload.new
+          setFriends((prev) =>
+            prev.map((f) =>
+              f.id === updated.id ? { ...f, is_online: updated.is_online } : f
+            )
+          )
+        }
+      )
+      .subscribe()
+
+    return () => {
+      subscription.unsubscribe()
+    }
   }, [user])
 
   if (loading) return <div>Loading friends...</div>
@@ -62,17 +83,24 @@ export default function MyFriendsPage() {
         <p>You have no friends yet. Add some!</p>
       ) : (
         <ul className="space-y-2">
-          {friends.map(f => (
+          {friends.map((f) => (
             <li
               key={f.id}
               className="flex justify-between items-center p-2 border rounded"
             >
-              {f.email}
+              <div className="flex items-center gap-2">
+                <span
+                  className={`w-3 h-3 rounded-full ${
+                    f.is_online ? "bg-green-500" : "bg-gray-400"
+                  }`}
+                ></span>
+                {f.email}
+              </div>
               <Button
-  onClick={() => window.location.href = `/dashboard/chat/${f.id}`}
->
-  Chat
-</Button>
+                onClick={() => (window.location.href = `/dashboard/chat/${f.id}`)}
+              >
+                Chat
+              </Button>
             </li>
           ))}
         </ul>

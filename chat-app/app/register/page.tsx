@@ -1,45 +1,75 @@
-"use client"  // MUST be first line
+"use client"
 
 import { useState } from "react"
+import { useRouter } from "next/navigation"
 import { supabase } from "@/lib/supabaseClient"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 
 export default function RegisterPage() {
+  const router = useRouter()
+
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
+  const [message, setMessage] = useState("")
 
-  const handleRegister = async () => {
-    const { error } = await supabase.auth.signUp({
-      email,
-      password
-    })
 
-    if (error) alert(error.message)
-    else alert("Check your email for confirmation link")
+  
+
+  const handleRegister = async (e: React.FormEvent) => {
+  e.preventDefault()
+
+  const { data: userData, error } = await supabase.auth.signUp({
+    email,
+    password,
+  })
+
+  if (error) {
+    setMessage(error.message)
+    return
   }
 
-  return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50">
-      <div className="w-full max-w-md space-y-4 p-6 bg-white rounded shadow">
-        <h1 className="text-2xl font-bold">Register</h1>
+  // ✅ Create a profile row
+  if (userData?.user) {
+    const { error: profileError } = await supabase.from("profiles").upsert({
+      id: userData.user.id,       // uuid from Supabase auth
+      email: userData.user.email,  // same email
+      is_online: true              // mark user as online
+    })
 
-        <Input
+    if (profileError) console.log("Profile creation error:", profileError)
+  }
+
+  setMessage("Registered successfully!")
+
+  setTimeout(() => {
+    router.push("/login")
+  }, 1500)
+}
+
+  return (
+    <div className="flex flex-col items-center justify-center min-h-screen">
+      <form onSubmit={handleRegister} className="flex flex-col gap-3">
+        <input
+          type="email"
           placeholder="Email"
           value={email}
-          onChange={e => setEmail(e.target.value)}
+          onChange={(e) => setEmail(e.target.value)}
+          className="border p-2"
         />
-        <Input
+
+        <input
           type="password"
           placeholder="Password"
           value={password}
-          onChange={e => setPassword(e.target.value)}
+          onChange={(e) => setPassword(e.target.value)}
+          className="border p-2"
         />
 
-        <Button onClick={handleRegister} className="w-full">
+        <button type="submit" className="bg-black text-white p-2">
           Register
-        </Button>
-      </div>
+        </button>
+
+        {message && <p>{message}</p>}
+      </form>
     </div>
   )
 }
